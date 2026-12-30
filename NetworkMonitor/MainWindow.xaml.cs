@@ -14,6 +14,14 @@ public partial class MainWindow : Window
         DataContext = new MainViewModel();
     }
 
+    private async void RefreshButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainViewModel vm)
+        {
+            await vm.RefreshAsync();
+        }
+    }
+
     private void ListItem_MouseEnter(object sender, MouseEventArgs e)
     {
         if (sender is FrameworkElement fe && fe.DataContext is WifiNetworkInfo net && DataContext is MainViewModel vm)

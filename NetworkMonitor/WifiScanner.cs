@@ -2,6 +2,7 @@ using ManagedNativeWifi;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows.Media;
 
 namespace NetworkMonitor;
@@ -95,6 +96,9 @@ public class WifiNetworkInfo : System.ComponentModel.INotifyPropertyChanged
 
 public class WifiScanner
 {
+    // Força o Windows a fazer uma nova varredura (EnumerateBssNetworks apenas lê o cache do sistema)
+    public Task RequestScanAsync() => NativeWifi.ScanNetworksAsync(TimeSpan.FromSeconds(10));
+
     public List<WifiNetworkInfo> GetAvailableNetworks()
     {
         var networks = new List<WifiNetworkInfo>();

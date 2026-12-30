@@ -483,8 +483,9 @@
                         </TextBlock>
                     </Grid>
 
+                    <Grid Margin="0,8,0,0">
                     <!-- Alterna entre lista simples e agrupada por SSID -->
-                    <ToggleButton IsChecked="{Binding IsGroupedBySsid, Mode=TwoWay}" Margin="0,8,0,0" Cursor="Hand"
+                    <ToggleButton IsChecked="{Binding IsGroupedBySsid, Mode=TwoWay}" Cursor="Hand"
                                   HorizontalAlignment="Left">
                         <ToggleButton.Template>
                             <ControlTemplate TargetType="ToggleButton">
@@ -506,6 +507,40 @@
                             </ControlTemplate>
                         </ToggleButton.Template>
                     </ToggleButton>
+
+                    <!-- Força uma nova varredura de redes -->
+                    <Button HorizontalAlignment="Right" Cursor="Hand" Click="RefreshButton_Click"
+                            ToolTip="Buscar redes disponíveis agora">
+                        <Button.Style>
+                            <Style TargetType="Button">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsRefreshing}" Value="True">
+                                        <Setter Property="IsEnabled" Value="False"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border x:Name="Bd" Background="#252525" BorderBrush="#3A3A3A" BorderThickness="1"
+                                        CornerRadius="3" Padding="8,3">
+                                    <TextBlock x:Name="Txt" Text="⟳ Atualizar" Foreground="#AAA" FontSize="10"/>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Bd" Property="BorderBrush" Value="#64B5F6"/>
+                                        <Setter TargetName="Txt" Property="Foreground" Value="White"/>
+                                    </Trigger>
+                                    <Trigger Property="IsEnabled" Value="False">
+                                        <Setter TargetName="Bd" Property="BorderBrush" Value="#3A3A3A"/>
+                                        <Setter TargetName="Txt" Property="Foreground" Value="#666"/>
+                                        <Setter TargetName="Txt" Property="Text" Value="Buscando..."/>
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                    </Grid>
                 </StackPanel>
             </Border>
 

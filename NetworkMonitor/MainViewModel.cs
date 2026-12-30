@@ -34,6 +34,45 @@ public class MainViewModel : INotifyPropertyChanged
         }
     }
 
+    private bool _isRefreshing;
+    public bool IsRefreshing
+    {
+        get => _isRefreshing;
+        set
+        {
+            if (_isRefreshing != value)
+            {
+                _isRefreshing = value;
+                OnPropertyChanged(nameof(IsRefreshing));
+            }
+        }
+    }
+
+    public async Task RefreshAsync()
+    {
+        if (IsRefreshing) return;
+        IsRefreshing = true;
+        StatusText = "Buscando redes Wi-Fi...";
+
+        try
+        {
+            await _scanner.RequestScanAsync();
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Erro ao solicitar scan: {ex.Message}");
+        }
+
+        // Aguarda uma atualização periódica em andamento para não ser ignorado
+        while (_isScanning)
+        {
+            await Task.Delay(50);
+        }
+
+        await UpdateNetworksAsync();
+        IsRefreshing = false;
+    }
+
     private string _statusText = "Monitorando Redes Wi-Fi...";
     public string StatusText
     {
