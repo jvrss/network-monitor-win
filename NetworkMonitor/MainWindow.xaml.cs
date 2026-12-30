@@ -30,6 +30,38 @@ public partial class MainWindow : Window
         }
     }
 
+    private void ListItem_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement fe && fe.DataContext is WifiNetworkInfo net && DataContext is MainViewModel vm)
+        {
+            vm.SelectedNetwork = (vm.SelectedNetwork == net) ? null : net;
+        }
+    }
+
+    private void GroupHeader_MouseEnter(object sender, MouseEventArgs e)
+    {
+        if (sender is FrameworkElement fe && fe.DataContext is SsidGroup group && DataContext is MainViewModel vm)
+        {
+            vm.SetHoveredSsid(group.Ssid);
+        }
+    }
+
+    private void GroupHeader_MouseLeave(object sender, MouseEventArgs e)
+    {
+        if (DataContext is MainViewModel vm)
+        {
+            vm.SetHoveredSsid(null);
+        }
+    }
+
+    private void GroupHeader_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement fe && fe.DataContext is SsidGroup group && DataContext is MainViewModel vm)
+        {
+            vm.SelectedSsid = (vm.SelectedSsid == group.Ssid) ? null : group.Ssid;
+        }
+    }
+
     private void GraphItem_MouseEnter(object sender, MouseEventArgs e)
     {
         if (sender is FrameworkElement fe && fe.DataContext is WifiNetworkInfo net && DataContext is MainViewModel vm)

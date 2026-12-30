@@ -466,17 +466,162 @@
             </Grid.RowDefinitions>
 
             <Border Grid.Row="0" Background="#1A1A1A" CornerRadius="4" Padding="12,10" Margin="0,0,0,8">
-                <Grid>
-                    <TextBlock Text="Redes Detectadas" Foreground="White" FontWeight="Bold" FontSize="13" VerticalAlignment="Center"/>
-                    <TextBlock Text="{Binding Networks.Count, StringFormat='({0})'}" Foreground="#888" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                </Grid>
+                <StackPanel>
+                    <Grid>
+                        <TextBlock Text="Redes Detectadas" Foreground="White" FontWeight="Bold" FontSize="13" VerticalAlignment="Center"/>
+                        <TextBlock Foreground="#888" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Text" Value="{Binding Networks.Count, StringFormat='({0})'}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsGroupedBySsid}" Value="True">
+                                            <Setter Property="Text" Value="{Binding SsidGroups.Count, StringFormat='({0} SSIDs)'}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Grid>
+
+                    <!-- Alterna entre lista simples e agrupada por SSID -->
+                    <ToggleButton IsChecked="{Binding IsGroupedBySsid, Mode=TwoWay}" Margin="0,8,0,0" Cursor="Hand"
+                                  HorizontalAlignment="Left">
+                        <ToggleButton.Template>
+                            <ControlTemplate TargetType="ToggleButton">
+                                <Border x:Name="Bd" Background="#252525" BorderBrush="#3A3A3A" BorderThickness="1"
+                                        CornerRadius="3" Padding="8,3">
+                                    <TextBlock x:Name="Txt" Text="Agrupar por SSID" Foreground="#AAA" FontSize="10"/>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsChecked" Value="True">
+                                        <Setter TargetName="Bd" Property="Background" Value="#1E3A52"/>
+                                        <Setter TargetName="Bd" Property="BorderBrush" Value="#64B5F6"/>
+                                        <Setter TargetName="Txt" Property="Foreground" Value="White"/>
+                                        <Setter TargetName="Txt" Property="Text" Value="✓ Agrupado por SSID"/>
+                                    </Trigger>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Bd" Property="BorderBrush" Value="#64B5F6"/>
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </ToggleButton.Template>
+                    </ToggleButton>
+                </StackPanel>
             </Border>
 
-            <ListBox Grid.Row="1" ItemsSource="{Binding Networks}" 
+            <!-- Lista agrupada por SSID -->
+            <ScrollViewer Grid.Row="1" Background="#161616"
+                          HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                <ScrollViewer.Style>
+                    <Style TargetType="ScrollViewer">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsGroupedBySsid}" Value="True">
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ScrollViewer.Style>
+                <ItemsControl ItemsSource="{Binding SsidGroups}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border CornerRadius="4" Margin="0,2" BorderThickness="1.5">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="Background" Value="#202020"/>
+                                        <Setter Property="BorderBrush" Value="Transparent"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsHighlighted}" Value="True">
+                                                <Setter Property="Background" Value="#2A2A2A"/>
+                                                <Setter Property="BorderBrush" Value="{Binding StrokeBrush}"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsDimmed}" Value="True">
+                                                <Setter Property="Opacity" Value="0.6"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <StackPanel>
+                                    <!-- Cabeçalho do SSID: hover/clique destacam todas as suas bandas -->
+                                    <Border Background="Transparent" Padding="10,8,10,6" Cursor="Hand"
+                                            MouseEnter="GroupHeader_MouseEnter"
+                                            MouseLeave="GroupHeader_MouseLeave"
+                                            MouseLeftButtonDown="GroupHeader_MouseLeftButtonDown">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding DisplaySsid}" Foreground="White" FontWeight="Bold" FontSize="12" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Text="{Binding SummaryText}" Foreground="#888" FontSize="9" Margin="0,2,0,0"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right">
+                                                <Ellipse Width="10" Height="10" Fill="{Binding StrokeBrush}" HorizontalAlignment="Right" Margin="0,0,0,2"/>
+                                                <TextBlock Text="{Binding BestSignalQuality, StringFormat='{}{0}%'}" Foreground="#AAA" FontSize="9" HorizontalAlignment="Right"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+
+                                    <!-- Sinais (banda/canal) do SSID -->
+                                    <ItemsControl ItemsSource="{Binding Networks}" Margin="10,0,10,6">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border CornerRadius="3" Padding="6,4" Margin="0,1" Cursor="Hand"
+                                                        MouseEnter="ListItem_MouseEnter"
+                                                        MouseLeave="ListItem_MouseLeave"
+                                                        MouseLeftButtonDown="ListItem_MouseLeftButtonDown">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="Background" Value="#181818"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsHighlighted}" Value="True">
+                                                                    <Setter Property="Background" Value="#363636"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <Border Grid.Column="0" Background="{Binding BandBadgeBrush}" CornerRadius="3" Padding="4,1" Margin="0,0,8,0" VerticalAlignment="Center" MinWidth="30">
+                                                            <TextBlock Text="{Binding BandBadgeText}" Foreground="White" FontSize="8.5" FontWeight="Bold" HorizontalAlignment="Center"/>
+                                                        </Border>
+                                                        <TextBlock Grid.Column="1" Text="{Binding DetailsText}" Foreground="#BBB" FontSize="9.5" VerticalAlignment="Center"/>
+                                                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                                            <Ellipse Width="7" Height="7" Fill="{Binding StrokeBrush}" Margin="0,0,4,0" VerticalAlignment="Center"/>
+                                                            <TextBlock Text="{Binding SignalQuality, StringFormat='{}{0}%'}" Foreground="#AAA" FontSize="8.5" VerticalAlignment="Center"/>
+                                                        </StackPanel>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+
+            <!-- Lista simples -->
+            <ListBox Grid.Row="1" ItemsSource="{Binding Networks}"
                      SelectedItem="{Binding SelectedNetwork, Mode=TwoWay}"
                      Background="#161616" BorderThickness="0"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      ScrollViewer.VerticalScrollBarVisibility="Auto">
+                <ListBox.Style>
+                    <Style TargetType="ListBox">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsGroupedBySsid}" Value="True">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ListBox.Style>
                 <ListBox.ItemContainerStyle>
                     <Style TargetType="ListBoxItem">
                         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>

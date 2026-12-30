@@ -18,6 +18,21 @@ public class MainViewModel : INotifyPropertyChanged
     public ObservableCollection<WifiNetworkInfo> Networks24 { get; } = new();
     public ObservableCollection<WifiNetworkInfo> Networks5 { get; } = new();
     public ObservableCollection<WifiNetworkInfo> Networks6 { get; } = new();
+    public ObservableCollection<SsidGroup> SsidGroups { get; } = new();
+
+    private bool _isGroupedBySsid;
+    public bool IsGroupedBySsid
+    {
+        get => _isGroupedBySsid;
+        set
+        {
+            if (_isGroupedBySsid != value)
+            {
+                _isGroupedBySsid = value;
+                OnPropertyChanged(nameof(IsGroupedBySsid));
+            }
+        }
+    }
 
     private string _statusText = "Monitorando Redes Wi-Fi...";
     public string StatusText
@@ -42,6 +57,11 @@ public class MainViewModel : INotifyPropertyChanged
             if (_selectedNetwork != value)
             {
                 _selectedNetwork = value;
+                if (value != null && _selectedSsid != null)
+                {
+                    _selectedSsid = null;
+                    OnPropertyChanged(nameof(SelectedSsid));
+                }
                 OnPropertyChanged(nameof(SelectedNetwork));
                 UpdateHighlightStates();
             }
@@ -68,24 +88,72 @@ public class MainViewModel : INotifyPropertyChanged
         HoveredNetwork = net;
     }
 
+    private string? _selectedSsid;
+    public string? SelectedSsid
+    {
+        get => _selectedSsid;
+        set
+        {
+            if (_selectedSsid != value)
+            {
+                _selectedSsid = value;
+                if (value != null) _selectedNetwork = null;
+                OnPropertyChanged(nameof(SelectedSsid));
+                OnPropertyChanged(nameof(SelectedNetwork));
+                UpdateHighlightStates();
+            }
+        }
+    }
+
+    private string? _hoveredSsid;
+
+    public void SetHoveredSsid(string? ssid)
+    {
+        if (_hoveredSsid != ssid)
+        {
+            _hoveredSsid = ssid;
+            UpdateHighlightStates();
+        }
+    }
+
     public void UpdateHighlightStates()
     {
-        var active = _hoveredNetwork ?? _selectedNetwork;
+        ApplyHighlight(Networks);
+    }
 
-        foreach (var net in Networks)
+    // Hover tem prioridade sobre seleção; um SSID ativo destaca todas as suas bandas/canais
+    private void ApplyHighlight(IEnumerable<WifiNetworkInfo> networks)
+    {
+        WifiNetworkInfo? activeNet = _hoveredNetwork;
+        string? activeSsid = activeNet == null ? _hoveredSsid : null;
+        if (activeNet == null && activeSsid == null)
         {
-            if (active == null)
+            activeNet = _selectedNetwork;
+            activeSsid = activeNet == null ? _selectedSsid : null;
+        }
+
+        foreach (var net in networks)
+        {
+            if (activeNet == null && activeSsid == null)
             {
                 net.IsHighlighted = false;
                 net.IsDimmed = false;
             }
             else
             {
-                bool isMatch = net == active ||
-                    (net.Ssid == active.Ssid && net.Band == active.Band && net.Channel == active.Channel);
+                bool isMatch = activeSsid != null
+                    ? net.Ssid == activeSsid
+                    : net == activeNet ||
+                      (net.Ssid == activeNet!.Ssid && net.Band == activeNet.Band && net.Channel == activeNet.Channel);
                 net.IsHighlighted = isMatch;
                 net.IsDimmed = !isMatch;
             }
+        }
+
+        foreach (var group in SsidGroups)
+        {
+            group.IsHighlighted = group.Networks.Any(n => n.IsHighlighted);
+            group.IsDimmed = group.Networks.All(n => n.IsDimmed);
         }
     }
 
@@ -114,34 +182,24 @@ public class MainViewModel : INotifyPropertyChanged
             }
 
             // Preserva rede selecionada/hovered entre atualizações
-            var active = _hoveredNetwork ?? _selectedNetwork;
-            if (active != null)
+            if (_selectedNetwork != null)
+                _selectedNetwork = rawList.FirstOrDefault(n => n.Ssid == _selectedNetwork.Ssid && n.Band == _selectedNetwork.Band && n.Channel == _selectedNetwork.Channel);
+            if (_hoveredNetwork != null)
+                _hoveredNetwork = rawList.FirstOrDefault(n => n.Ssid == _hoveredNetwork.Ssid && n.Band == _hoveredNetwork.Band && n.Channel == _hoveredNetwork.Channel);
+
+            var groups = rawList
+                .GroupBy(n => n.Ssid)
+                .Select(g => new SsidGroup(g.Key, g))
+                .OrderByDescending(g => g.BestSignalQuality)
+                .ThenBy(g => g.DisplaySsid)
+                .ToList();
+            SsidGroups.Clear();
+            foreach (var group in groups)
             {
-                var matchingSelected = _selectedNetwork == null ? null :
-                    rawList.FirstOrDefault(n => n.Ssid == _selectedNetwork.Ssid && n.Band == _selectedNetwork.Band && n.Channel == _selectedNetwork.Channel);
-                var matchingHovered = _hoveredNetwork == null ? null :
-                    rawList.FirstOrDefault(n => n.Ssid == _hoveredNetwork.Ssid && n.Band == _hoveredNetwork.Band && n.Channel == _hoveredNetwork.Channel);
-
-                _selectedNetwork = matchingSelected;
-                _hoveredNetwork = matchingHovered;
-
-                var currentActive = _hoveredNetwork ?? _selectedNetwork;
-                foreach (var net in rawList)
-                {
-                    if (currentActive == null)
-                    {
-                        net.IsHighlighted = false;
-                        net.IsDimmed = false;
-                    }
-                    else
-                    {
-                        bool isMatch = net == currentActive ||
-                            (net.Ssid == currentActive.Ssid && net.Band == currentActive.Band && net.Channel == currentActive.Channel);
-                        net.IsHighlighted = isMatch;
-                        net.IsDimmed = !isMatch;
-                    }
-                }
+                SsidGroups.Add(group);
             }
+
+            ApplyHighlight(rawList);
 
             var orderedAll = rawList.OrderBy(n => n.Band).ThenBy(n => n.Channel).ToList();
             var list24 = rawList.Where(n => n.Band == 2).OrderBy(n => n.Channel).ToList();
@@ -153,7 +211,7 @@ public class MainViewModel : INotifyPropertyChanged
             SyncCollection(Networks5, list5);
             SyncCollection(Networks6, list6);
 
-            StatusText = $"Monitorando Redes Wi-Fi ({orderedAll.Count} redes detectadas)";
+            StatusText = $"Monitorando Redes Wi-Fi ({orderedAll.Count} redes detectadas, {groups.Count} SSIDs)";
             OnPropertyChanged(nameof(Networks));
             OnPropertyChanged(nameof(SelectedNetwork));
         }
